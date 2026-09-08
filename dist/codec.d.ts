@@ -11,4 +11,11 @@ export declare function base64ToBytes(b64: string): Uint8Array<ArrayBuffer>;
  * Suitable for generating salts and IVs.
  */
 export declare function randomBase64(byteLen?: number): string;
+/**
+ * Encodes a Uint8Array to Base64url (RFC 4648 §5): `-` and `_` instead of
+ * `+` and `/`, no padding. Safe inside a URL path or fragment.
+ */
+export declare function bytesToBase64Url(bytes: Uint8Array): string;
+/** Decodes a Base64url string (with or without padding) to a Uint8Array. */
+export declare function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer>;
 //# sourceMappingURL=codec.d.ts.map

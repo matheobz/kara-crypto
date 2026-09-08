@@ -1,7 +1,7 @@
 {
   "name": "kara-crypto",
-  "version": "1.0.0",
-  "description": "Zero-knowledge AES-256-GCM + PBKDF2-SHA256 crypto primitives for browser and Node.js 18+",
+  "version": "1.1.0",
+  "description": "Zero-knowledge AES-256-GCM + PBKDF2-SHA256 crypto primitives for browser and Node.js 18+ — vault payloads, binary file containers, ephemeral keys",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -40,12 +40,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/karaapp/kara-crypto.git"
+    "url": "https://github.com/matheobz/kara-crypto.git"
   },
   "bugs": {
-    "url": "https://github.com/karaapp/kara-crypto/issues"
+    "url": "https://github.com/matheobz/kara-crypto/issues"
   },
-  "homepage": "https://github.com/karaapp/kara-crypto#readme",
+  "homepage": "https://github.com/matheobz/kara-crypto#readme",
   "devDependencies": {
     "typescript": "^5.8.0",
     "vitest": "^4.0.0"

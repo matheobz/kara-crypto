@@ -47,6 +47,8 @@ DEK  ──[AES-GCM encrypt]──►  ciphertext   ──► stored server-side
 | `wrapped_dek` | DEK encrypted with KEK | No (encrypted) |
 | `data_iv` | 12-byte AES-GCM IV | No (public) |
 | `ciphertext` | Vault content encrypted with DEK | No (encrypted) |
+| Encrypted file (`encryptBytes`) | Binary container: version + IV + ciphertext | ❌ |
+| Single-use handoff blob | Encrypted with an ephemeral key carried only in a URL fragment | ❌ |
 
 The user's secret and the KEK **never leave the client**.
 
@@ -129,6 +131,41 @@ const dek = await unwrapDek(kek, wrap_iv, wrapped_dek);
 // Throws if kek is wrong.
 ```
 
+### Binary file container
+
+```typescript
+import { encryptBytes, decryptBytes, CONTAINER_OVERHEAD_BYTES } from 'kara-crypto';
+
+// Files are kept as raw bytes, not Base64: [0x01][IV 12 bytes][ciphertext + GCM tag]
+const container = await encryptBytes(dek, fileBytes /* Uint8Array */);
+// container.length === fileBytes.length + CONTAINER_OVERHEAD_BYTES (29)
+// Store it as an opaque object (e.g. an object store), named by a random id.
+
+const fileBytes = await decryptBytes(dek, container);
+// Throws Error('container_too_short' | 'container_unsupported_version') on malformed input,
+// DOMException (OperationError) if the key is wrong or the data was tampered.
+```
+
+The same DEK protects a vault's text and its files: rotating the user's secret re-wraps the DEK and never touches the blobs.
+
+### Ephemeral keys and URL-safe tokens
+
+```typescript
+import { generateEphemeralKey, importRawKey, randomToken, bytesToBase64Url } from 'kara-crypto';
+
+// Sender: a key that lives for one operation
+const { key, keyB64 } = await generateEphemeralKey(); // key: encrypt-only, non-extractable
+const token = randomToken();                           // 16 random bytes → 22 URL-safe chars
+const blob  = await encryptBytes(key, fileBytes);
+// Store `blob` under `token`, single-read, short TTL — then open:
+//   https://example.com/d/<token>#<keyB64>
+// The fragment (#…) is never sent to any server.
+
+// Receiver: import the key from the fragment and decrypt
+const receiver = await importRawKey(location.hash.slice(1));
+const fileBytes = await decryptBytes(receiver, blob);
+```
+
 ### Password generation
 
 ```typescript
@@ -188,6 +225,33 @@ console.log(new TextDecoder().decode(plaintext)); // "my secret note"
 
 ---
 
+## How Kara uses it: encrypted files and single-use download links
+
+Kara's *briefcase* vaults store files. Each file is encrypted client-side with
+the vault's DEK via `encryptBytes` before upload; the object store only ever
+sees a blob named by a random UUID, plus its size. Name and MIME type live in
+the vault's encrypted payload.
+
+Inside Notion, Kara runs in a sandboxed iframe where downloads are blocked and
+`window.open` is refused — the only way out is a real link opened in the
+system browser, a separate program with no shared memory. To download a file
+without re-entering the vault secret, Kara relays it through a **single-use
+handoff**:
+
+1. The embed generates an ephemeral key `E` (`generateEphemeralKey`) and a token `T` (`randomToken`).
+2. It decrypts the file with the DEK, re-encrypts it with `E` (`encryptBytes`) and stores the blob under `T`, readable **once**, for 30 seconds after it is ready.
+3. The link `https://…/d/T#E` opens in the browser. `E` travels in the fragment, which browsers never send to a server.
+4. The page consumes `T` atomically, fetches the blob, imports `E` (`importRawKey`), decrypts and saves the file.
+
+What this buys: the server never sees `E`, the plaintext or the DEK. An
+attacker who captures the URL *and* consumes the token before the user — a
+window of one or two seconds in practice — obtains that one file, once. Never
+the DEK, never the rest of the vault. With 128 bits of entropy and a 30-second
+lifetime, `T` cannot be enumerated. The full threat model is published at
+[getkara.app/security](https://www.getkara.app/security).
+
+---
+
 ## Running tests
 
 ```bash
@@ -205,6 +269,8 @@ Tests use `iterations = 1 000` instead of 600 000 so the suite finishes in under
 - **IV reuse:** Never reuse an IV with the same key. All encrypt functions generate a fresh random IV by default.
 - **GCM tag:** AES-GCM appends a 128-bit authentication tag to every ciphertext. Any single-bit change to the ciphertext will cause decryption to throw — there is no silent corruption.
 - **Non-extractable KEK:** The KEK is imported as `extractable: false`, meaning it cannot be read out of memory via the Web Crypto API. It can only be used for encrypt/decrypt operations.
+- **Ephemeral keys are single-use:** `generateEphemeralKey` returns an encrypt-only, non-extractable key and wipes the raw bytes after Base64url export. Never reuse a `keyB64` for a second blob; the receiving side should discard it after one decryption.
+- **Fragments stay client-side:** anything after `#` in a URL is never sent in an HTTP request. It still lands in browser history — which is why handoff tokens must be single-read and short-lived.
 - **No secret in error messages:** Errors from `aesGcmDecrypt` and `unwrapDek` are plain `DOMException` instances with no secret material.
 
 ---

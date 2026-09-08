@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bytesToBase64, base64ToBytes, randomBase64 } from '../src/codec.js';
+import { bytesToBase64Url, base64UrlToBytes } from '../src/codec.js';
 
 describe('bytesToBase64 / base64ToBytes', () => {
   it('round-trips without data loss', () => {
@@ -47,5 +48,26 @@ describe('randomBase64', () => {
       expect(() => base64ToBytes(b64)).not.toThrow();
       expect(base64ToBytes(b64).length).toBe(len);
     }
+  });
+});
+
+describe('bytesToBase64Url / base64UrlToBytes', () => {
+  it('round-trips without loss', () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(37));
+    expect(base64UrlToBytes(bytesToBase64Url(bytes))).toEqual(bytes);
+  });
+
+  it('never contains +, / or = (URL-safe, unpadded)', () => {
+    for (let i = 0; i < 20; i++) {
+      const s = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(1 + i)));
+      expect(s).not.toMatch(/[+/=]/);
+    }
+  });
+
+  it('accepts padded input too', () => {
+    const bytes = new Uint8Array([251, 255, 191]); // Base64 "+/+/" → Base64url "-_-_"
+    expect(bytesToBase64Url(bytes)).toBe('-_-_');
+    expect(base64UrlToBytes('-_-_')).toEqual(bytes);
+    expect(base64UrlToBytes(bytesToBase64Url(new Uint8Array([1])) + '==')).toEqual(new Uint8Array([1]));
   });
 });

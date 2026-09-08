@@ -7,9 +7,11 @@
  *
  * @module kara-crypto
  */
-export { bytesToBase64, base64ToBytes, randomBase64 } from './codec.js';
+export { bytesToBase64, base64ToBytes, randomBase64, bytesToBase64Url, base64UrlToBytes } from './codec.js';
 export { KDF_ITERATIONS_V2, deriveKekFromSecret, deriveKekAndVerifier } from './kdf.js';
 export { aesGcmEncrypt, aesGcmDecrypt } from './aes.js';
 export { generateDek, wrapDek, unwrapDek } from './dek.js';
+export { encryptBytes, decryptBytes, CONTAINER_VERSION, CONTAINER_IV_BYTES, CONTAINER_HEADER_BYTES, CONTAINER_OVERHEAD_BYTES, } from './container.js';
+export { randomToken, generateEphemeralKey, importRawKey, EPHEMERAL_KEY_BYTES, TOKEN_BYTES } from './keys.js';
 export { generatePassword, type PasswordOptions } from './password.js';
 //# sourceMappingURL=index.d.ts.map

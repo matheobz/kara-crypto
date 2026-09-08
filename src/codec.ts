@@ -29,3 +29,17 @@ export function randomBase64(byteLen = 12): string {
   crypto.getRandomValues(bytes);
   return bytesToBase64(bytes);
 }
+
+/**
+ * Encodes a Uint8Array to Base64url (RFC 4648 §5): `-` and `_` instead of
+ * `+` and `/`, no padding. Safe inside a URL path or fragment.
+ */
+export function bytesToBase64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Decodes a Base64url string (with or without padding) to a Uint8Array. */
+export function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
+  return base64ToBytes(b64);
+}
